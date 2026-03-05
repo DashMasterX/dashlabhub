@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Ultimate 3D PRO MAX</title>
+<link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+/* Base do dashboard igual Ultimate 3D PRO */
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif;}
+body{line-height:1.6;background:#f4f4f4;color:#333;transition:0.3s;}
+body.dark{background:#1e1e1e;color:#f4f4f4;}
+header{background:#4CAF50;color:white;text-align:center;padding:3rem 1rem;transition:0.3s;}
+header.dark{background:#2e7d32;}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:2rem;}
+.card{background:white;padding:2rem;border-radius:15px;box-shadow:0 5px 15px rgba(0,0,0,0.1);text-align:center;transition:0.5s;transform-style:preserve-3d;perspective:1000px;}
+.card:hover{transform:rotateY(15deg) rotateX(5deg) translateZ(10px); box-shadow:0 15px 25px rgba(0,0,0,0.2);}
+.card.dark{background:#2e2e2e;color:#f4f4f4;}
+#painel{background:white;border-radius:15px;padding:2rem;box-shadow:0 5px 15px rgba(0,0,0,0.1);}
+#painel.dark{background:#2e2e2e;}
+#painel button{margin:0.3rem;padding:0.5rem 1rem;border:none;background:#4CAF50;color:white;border-radius:15px;cursor:pointer;transition:0.3s;}
+#painel button:hover{background:#45a049;}
+#progressBars div{margin:0.5rem 0;}
+.progress{height:12px;border-radius:10px;background:#ddd;overflow:hidden;}
+.progress-bar{height:100%;background:#4CAF50;width:0%;border-radius:10px;transition:1s;}
+#historico{margin-top:1rem;background:#eee;padding:1rem;border-radius:10px;max-height:250px;overflow-y:auto;}
+#historico p{margin-bottom:0.3rem;font-size:0.9rem;transform:translateZ(0);transition:0.5s;}
+#historico.dark{background:#1e1e1e;color:#f4f4f4;}
+#usuariosOnline{font-weight:bold;margin-top:1rem;text-align:center;}
+#themeToggle{position:fixed;top:1rem;right:1rem;padding:0.5rem 1rem;background:#4CAF50;color:white;border:none;border-radius:15px;cursor:pointer;z-index:1000;}
+#themeToggle:hover{background:#45a049;}
+.toast{position:fixed;top:2rem;right:2rem;background:#4CAF50;color:white;padding:1rem 2rem;border-radius:10px;opacity:0;pointer-events:none;transition:0.5s;z-index:1001;}
+.toast.show{opacity:1;pointer-events:auto;}
+</style>
+</head>
+<body>
+
+<button id="themeToggle">Tema 🌙</button>
+<div class="toast" id="toast"></div>
+
+<header>
+<h1>Dashboard Ultimate 3D PRO MAX</h1>
+<p>Multiusuário em tempo real com gráficos 3D!</p>
+</header>
+
+<section id="painel-section">
+<div id="painel">
+<h3>Contadores, Gráficos e Histórico</h3>
+<div id="usuariosOnline"></div>
+<div class="buttons">
+<button onclick="send('increment','Tarefas')">+ Tarefas</button>
+<button onclick="send('decrement','Tarefas')">- Tarefas</button>
+<button onclick="send('increment','Metas')">+ Metas</button>
+<button onclick="send('decrement','Metas')">- Metas</button>
+<button onclick="send('increment','Projetos')">+ Projetos</button>
+<button onclick="send('decrement','Projetos')">- Projetos</button>
+<button onclick="send('increment','Mensagens')">+ Mensagens</button>
+<button onclick="send('decrement','Mensagens')">- Mensagens</button>
+</div>
+
+<div id="progressBars">
+<div>Tarefas<div class="progress"><div class="progress-bar" id="progressTarefas"></div></div></div>
+<div>Metas<div class="progress"><div class="progress-bar" id="progressMetas"></div></div></div>
+<div>Projetos<div class="progress"><div class="progress-bar" id="progressProjetos"></div></div></div>
+<div>Mensagens<div class="progress"><div class="progress-bar" id="progressMensagens"></div></div></div>
+</div>
+
+<canvas id="grafico"></canvas>
+<canvas id="graficoLinha"></canvas>
+<canvas id="graficoDoughnut"></canvas>
+
+<div id="historico"><strong>Histórico de Ações:</strong></div>
+</div>
+</section>
+
+<section id="contato">
+<h2>Contato</h2>
+<form id="contactForm">
+<input type="text" placeholder="Seu Nome" required>
+<input type="email" placeholder="Seu Email" required>
+<textarea placeholder="Sua Mensagem" rows="5" required></textarea>
+<button type="submit" class="submit">Enviar Mensagem</button>
+</form>
+</section>
+
+<script>
+const ws = new WebSocket(`ws://${window.location.host}`);
+let contadores = {};
+let historico = [];
+
+const ctx = document.getElementById('grafico').getContext('2d');
+const grafico = new Chart(ctx,{type:'bar',data:{labels:[],datasets:[{label:'Contadores',data:[],backgroundColor:['#4CAF50','#45a049','#8BC34A','#CDDC39']}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+const ctx2 = document.getElementById('graficoLinha').getContext('2d');
+const graficoLinha = new Chart(ctx2,{type:'line',data:{labels:[],datasets:[{label:'Linha Contadores',data:[],borderColor:'#4CAF50',tension:0.3,fill:false}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+const ctx3 = document.getElementById('graficoDoughnut').getContext('2d');
+const graficoDoughnut = new Chart(ctx3,{type:'doughnut',data:{labels:[],datasets:[{data:[],backgroundColor:['#4CAF50','#45a049','#8BC34A','#CDDC39']}]},options:{responsive:true,plugins:{legend:{position:'bottom'}}}});
+
+ws.onmessage = (event)=>{
+  const data = JSON.parse(event.data);
+  if(data.type==='update'){
+    contadores = data.state.contadores;
+    historico = data.state.historico;
+    document.getElementById('usuariosOnline').textContent = `Usuários Online: ${data.state.usuariosOnline}`;
+    atualizarDashboard();
+  }
+};
+
+function send(type,key=''){
+  if(type==='mensagem') key='';
+  ws.send(JSON.stringify({type,key,text:key}));
+}
+
+function atualizarDashboard(){
+  // Update charts
+  const keys = Object.keys(contadores);
+  const vals = Object.values(contadores);
+  grafico.data.labels = keys; grafico.data.datasets[0].data = vals; grafico.update();
+  graficoLinha.data.labels = keys; graficoLinha.data.datasets[0].data = vals; graficoLinha.update();
+  graficoDoughnut.data.labels = keys; graficoDoughnut.data.datasets[0].data = vals; graficoDoughnut.update();
+  // Update progress bars
+  keys.forEach(key=>{
+    document.getElementById('progress'+key).style.width=Math.min((contadores[key]/20)*100,100)+'%';
+  });
+  // Update history
+  const historicoDiv = document.getElementById('historico');
+  historicoDiv.innerHTML='<strong>Histórico de Ações:</strong>';
+  historico.forEach(h=>{
+    const p=document.createElement('p'); p.textContent=h; historicoDiv.appendChild(p);
+  });
+}
+
+// Form
+const form=document.getElementById('contactForm');
+form.addEventListener('submit',e=>{
+  e.preventDefault();
+  const msg = form[2].value;
+  ws.send(JSON.stringify({type:'mensagem',text:msg}));
+  form.reset();
+});
+</script>
+</body>
+</html>
